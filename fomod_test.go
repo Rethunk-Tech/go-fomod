@@ -480,21 +480,24 @@ func TestOpenIgnoresSymlinkedConfig(t *testing.T) {
 	})
 }
 
+var findFile = &fstest.MapFile{Data: []byte("<config/>")}
+
+var findCases = []struct {
+	name string
+	fsys fstest.MapFS
+	want string
+}{
+	{"root", fstest.MapFS{"fomod/ModuleConfig.xml": findFile}, "fomod/ModuleConfig.xml"},
+	{"root, folded", fstest.MapFS{"FoMoD/MODULECONFIG.XML": findFile}, "FoMoD/MODULECONFIG.XML"},
+	{"wrapper", fstest.MapFS{"My Mod/fomod/ModuleConfig.xml": findFile}, "My Mod/fomod/ModuleConfig.xml"},
+	{"root wins over wrapper", fstest.MapFS{"fomod/ModuleConfig.xml": findFile, "a/fomod/ModuleConfig.xml": findFile}, "fomod/ModuleConfig.xml"},
+	{"two folders down", fstest.MapFS{"a/b/fomod/ModuleConfig.xml": findFile}, ""},
+	{"fomod folder without a config", fstest.MapFS{"fomod/info.xml": findFile}, ""},
+	{"empty", fstest.MapFS{}, ""},
+}
+
 func TestFindDepth(t *testing.T) {
-	x := &fstest.MapFile{Data: []byte("<config/>")}
-	for _, c := range []struct {
-		name string
-		fsys fstest.MapFS
-		want string
-	}{
-		{"root", fstest.MapFS{"fomod/ModuleConfig.xml": x}, "fomod/ModuleConfig.xml"},
-		{"root, folded", fstest.MapFS{"FoMoD/MODULECONFIG.XML": x}, "FoMoD/MODULECONFIG.XML"},
-		{"wrapper", fstest.MapFS{"My Mod/fomod/ModuleConfig.xml": x}, "My Mod/fomod/ModuleConfig.xml"},
-		{"root wins over wrapper", fstest.MapFS{"fomod/ModuleConfig.xml": x, "a/fomod/ModuleConfig.xml": x}, "fomod/ModuleConfig.xml"},
-		{"two folders down", fstest.MapFS{"a/b/fomod/ModuleConfig.xml": x}, ""},
-		{"fomod folder without a config", fstest.MapFS{"fomod/info.xml": x}, ""},
-		{"empty", fstest.MapFS{}, ""},
-	} {
+	for _, c := range findCases {
 		got, err := Find(c.fsys)
 		if err != nil || got != c.want {
 			t.Errorf("%s: Find = %q %v, want %q", c.name, got, err, c.want)
@@ -554,21 +557,23 @@ func TestParseBoundsNesting(t *testing.T) {
 	}
 }
 
+var gameDepCases = []struct {
+	installed, minimum string
+	want               bool
+}{
+	{"1.6.15", "1.6.0", true},
+	{"1.6.15.0", "1.6.15.0", true},
+	{"1.6.15", "1.6.15.0", true},
+	{"1.5.0.0", "1.6.0", false},
+	{"1.6.15-beta", "9.0", false},
+	{"1.6.15", "v1.7.0", false},
+	{"not a version", "1.0", true},
+	{"", "1.0", false},
+	{"1.0", "", true},
+}
+
 func TestGameDepComparison(t *testing.T) {
-	for _, c := range []struct {
-		installed, minimum string
-		want               bool
-	}{
-		{"1.6.15", "1.6.0", true},
-		{"1.6.15.0", "1.6.15.0", true},
-		{"1.6.15", "1.6.15.0", true},
-		{"1.5.0.0", "1.6.0", false},
-		{"1.6.15-beta", "9.0", false},
-		{"1.6.15", "v1.7.0", false},
-		{"not a version", "1.0", true},
-		{"", "1.0", false},
-		{"1.0", "", true},
-	} {
+	for _, c := range gameDepCases {
 		if got := gameDepOK(c.installed, c.minimum); got != c.want {
 			t.Errorf("gameDepOK(%q, %q) = %v, want %v", c.installed, c.minimum, got, c.want)
 		}
@@ -625,21 +630,24 @@ func TestParseBoundsElementCount(t *testing.T) {
 	}
 }
 
+var destUp, destEmpty = "../../x", ""
+
+var opEscapeCases = []struct {
+	op   Op
+	want bool
+}{
+	{Op{Source: "a/b.esp"}, false},
+	{Op{Source: "a..b/c"}, false},
+	{Op{Source: "../x"}, true},
+	{Op{Source: `a\..\..\x`}, true},
+	{Op{Source: "/etc/passwd"}, true},
+	{Op{Source: `C:\x`}, true},
+	{Op{Source: "ok", Destination: &destUp}, true},
+	{Op{Source: "ok", Destination: &destEmpty}, false},
+}
+
 func TestOpEscapes(t *testing.T) {
-	dest := func(s string) *string { return &s }
-	for _, c := range []struct {
-		op   Op
-		want bool
-	}{
-		{Op{Source: "a/b.esp"}, false},
-		{Op{Source: "a..b/c"}, false},
-		{Op{Source: "../x"}, true},
-		{Op{Source: `a\..\..\x`}, true},
-		{Op{Source: "/etc/passwd"}, true},
-		{Op{Source: `C:\x`}, true},
-		{Op{Source: "ok", Destination: dest("../../x")}, true},
-		{Op{Source: "ok", Destination: dest("")}, false},
-	} {
+	for _, c := range opEscapeCases {
 		if got := c.op.Escapes(); got != c.want {
 			t.Errorf("%+v Escapes = %v, want %v", c.op, got, c.want)
 		}

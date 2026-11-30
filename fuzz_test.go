@@ -54,16 +54,12 @@ func FuzzOpen(f *testing.F) {
 }
 
 func FuzzFind(f *testing.F) {
-	for _, c := range [][2]string{
-		{"fomod/ModuleConfig.xml", ""},
-		{"FoMoD/MODULECONFIG.XML", ""},
-		{"My Mod/fomod/ModuleConfig.xml", ""},
-		{"a/b/fomod/ModuleConfig.xml", ""},
-		{"fomod/info.xml", ""},
-		{"../fomod/ModuleConfig.xml", "fomod/ModuleConfig.xml"},
-		{"a/fomod/ModuleConfig.xml", "fomod/../secret.xml"},
-	} {
-		f.Add(c[0], c[1])
+	f.Add("../fomod/ModuleConfig.xml", "fomod/ModuleConfig.xml")
+	f.Add("a/fomod/ModuleConfig.xml", "fomod/../secret.xml")
+	for _, c := range findCases {
+		for name := range c.fsys {
+			f.Add(name, "")
+		}
 	}
 	f.Fuzz(func(t *testing.T, a, b string) {
 		fsys := fstest.MapFS{}
@@ -100,10 +96,13 @@ func FuzzFind(f *testing.F) {
 }
 
 func FuzzGameDep(f *testing.F) {
-	for _, v := range []string{"1.6.15", "1.6.0", "1.6.15.0", "1.5.0.0", "1.6.15-beta", "v1.7.0", "not a version", "", "9.0"} {
-		f.Add(v, "1.0")
-		f.Add("1.0", v)
-		f.Add(v, v)
+	for _, c := range gameDepCases {
+		f.Add(c.installed, c.minimum)
+		for _, v := range []string{c.installed, c.minimum} {
+			f.Add(v, "1.0")
+			f.Add("1.0", v)
+			f.Add(v, v)
+		}
 	}
 	f.Fuzz(func(t *testing.T, installed, minimum string) {
 		got := gameDepOK(installed, minimum)
@@ -117,14 +116,13 @@ func FuzzGameDep(f *testing.F) {
 }
 
 func FuzzOpEscapes(f *testing.F) {
-	f.Add("a/b.esp", "", false)
-	f.Add("a..b/c", "", false)
-	f.Add("../x", "", false)
-	f.Add(`a\..\..\x`, "", false)
-	f.Add("/etc/passwd", "", false)
-	f.Add(`C:\x`, "", false)
-	f.Add("ok", "../../x", true)
-	f.Add("ok", "", true)
+	for _, c := range opEscapeCases {
+		var dest string
+		if c.op.Destination != nil {
+			dest = *c.op.Destination
+		}
+		f.Add(c.op.Source, dest, c.op.Destination != nil)
+	}
 	f.Fuzz(func(t *testing.T, source, dest string, hasDest bool) {
 		op := Op{Source: source}
 		if hasDest {
