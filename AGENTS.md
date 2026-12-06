@@ -5,11 +5,6 @@ game version) and turns a set of choices into the file and folder copy operation
 and linters import it. It imports no consumer package, and no `os` or `path/filepath` in production code (depguard
 enforces it): every path is a slash path inside the caller's `fs.FS`, which is why CI has one Linux test job.
 
-## Gate
-
-`gate` is the command. Each override in `.gate.toml` is there because a runner
-cannot resolve that check from PATH.
-
 ## Shape
 
 - `Parse` is the only place the encoding is decided (`decodeXML`, then `decodeLegacy`), and its `CharsetReader`
