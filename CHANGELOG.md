@@ -6,6 +6,10 @@ Notable changes to `go-fomod`. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencies updated: `go-safefs` v0.10.1, `go-semverish` v0.3.2.
+
 ## [0.2.1] - 2026-11-21
 
 ### Fixed
